@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Bouncing Ball</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: Arial, sans-serif;
+        }
+
+        #gameContainer {
+            text-align: center;
+        }
+
+        canvas {
+            border: 3px solid white;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+            background: #1a1a2e;
+        }
+
+        h1 {
+            color: white;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .instructions {
+            color: white;
+            margin-top: 15px;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <h1>Interactive Bouncing Ball</h1>
+        <canvas id="canvas" width="800" height="600"></canvas>
+        <p class="instructions">Click on the ball to make it bounce!</p>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Ball properties
+        const ball = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            radius: 30,
+            vx: 3,
+            vy: 2,
+            color: '#ff6b6b',
+            gravity: 0.5,
+            dampening: 0.8,
+            minVelocity: 0.5
+        };
+
+        // Draw the ball
+        function drawBall() {
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+
+            // Create gradient for 3D effect
+            const gradient = ctx.createRadialGradient(
+                ball.x - ball.radius / 3,
+                ball.y - ball.radius / 3,
+                ball.radius / 10,
+                ball.x,
+                ball.y,
+                ball.radius
+            );
+            gradient.addColorStop(0, '#ff8787');
+            gradient.addColorStop(1, ball.color);
+
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            // Add outline
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.closePath();
+        }
+
+        // Update ball position and physics
+        function updateBall() {
+            // Apply gravity
+            ball.vy += ball.gravity;
+
+            // Update position
+            ball.x += ball.vx;
+            ball.y += ball.vy;
+
+            // Bounce off walls (left and right)
+            if (ball.x + ball.radius > canvas.width) {
+                ball.x = canvas.width - ball.radius;
+                ball.vx = -ball.vx * ball.dampening;
+            } else if (ball.x - ball.radius < 0) {
+                ball.x = ball.radius;
+                ball.vx = -ball.vx * ball.dampening;
+            }
+
+            // Bounce off floor and ceiling
+            if (ball.y + ball.radius > canvas.height) {
+                ball.y = canvas.height - ball.radius;
+                ball.vy = -ball.vy * ball.dampening;
+
+                // Stop small bounces
+                if (Math.abs(ball.vy) < ball.minVelocity) {
+                    ball.vy = 0;
+                }
+            } else if (ball.y - ball.radius < 0) {
+                ball.y = ball.radius;
+                ball.vy = -ball.vy * ball.dampening;
+            }
+
+            // Add slight friction to horizontal movement
+            ball.vx *= 0.995;
+        }
+
+        // Check if click is on the ball
+        function isClickOnBall(clickX, clickY) {
+            const dx = clickX - ball.x;
+            const dy = clickY - ball.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            return distance <= ball.radius;
+        }
+
+        // Handle click events
+        canvas.addEventListener('click', (event) => {
+            const rect = canvas.getBoundingClientRect();
+            const clickX = event.clientX - rect.left;
+            const clickY = event.clientY - rect.top;
+
+            if (isClickOnBall(clickX, clickY)) {
+                // Make ball bounce upward with random horizontal velocity
+                ball.vy = -15 - Math.random() * 5;
+                ball.vx = (Math.random() - 0.5) * 10;
+
+                // Change color randomly on click
+                const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#f9ca24', '#6c5ce7', '#fd79a8'];
+                ball.color = colors[Math.floor(Math.random() * colors.length)];
+            }
+        });
+
+        // Add hover effect
+        canvas.addEventListener('mousemove', (event) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = event.clientX - rect.left;
+            const mouseY = event.clientY - rect.top;
+
+            if (isClickOnBall(mouseX, mouseY)) {
+                canvas.style.cursor = 'pointer';
+            } else {
+                canvas.style.cursor = 'default';
+            }
+        });
+
+        // Animation loop
+        function animate() {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Update and draw ball
+            updateBall();
+            drawBall();
+
+            // Continue animation
+            requestAnimationFrame(animate);
+        }
+
+        // Start animation
+        animate();
+    </script>
+</body>
+</html>
