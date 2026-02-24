@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Random Beeper</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0d0d0d;
+      color: #e0e0e0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+
+    .subtitle {
+      font-size: 0.875rem;
+      color: #666;
+      margin-bottom: 40px;
+    }
+
+    .card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .stat {
+      background: #111;
+      border: 1px solid #222;
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #555;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: #e0e0e0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .viz {
+      height: 64px;
+      background: #111;
+      border: 1px solid #222;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .viz-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 48px;
+      padding: 0 8px;
+      width: 100%;
+    }
+
+    .viz-bar {
+      flex: 1;
+      background: #2a2a2a;
+      border-radius: 2px 2px 0 0;
+      transition: height 0.15s ease, background 0.15s ease;
+      min-height: 3px;
+    }
+
+    .viz-bar.active {
+      background: #4ade80;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    label {
+      font-size: 0.75rem;
+      color: #888;
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    label span { color: #bbb; }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #4ade80;
+      cursor: pointer;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-start {
+      background: #4ade80;
+      color: #0d0d0d;
+    }
+
+    .btn-stop {
+      background: #f87171;
+      color: #0d0d0d;
+    }
+
+    .status {
+      text-align: center;
+      font-size: 0.8rem;
+      color: #555;
+      min-height: 18px;
+    }
+
+    .status.active { color: #4ade80; }
+  </style>
+</head>
+<body>
+
+  <h1>Random Beeper</h1>
+  <p class="subtitle">Randomizes volume, pitch, and timing — max 5s between beeps</p>
+
+  <div class="card">
+
+    <div class="viz">
+      <div class="viz-bars" id="vizBars"></div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat">
+        <div class="stat-label">Frequency</div>
+        <div class="stat-value" id="statFreq">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Volume</div>
+        <div class="stat-value" id="statVol">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Duration</div>
+        <div class="stat-value" id="statDur">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Next in</div>
+        <div class="stat-value" id="statNext">—</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div>
+        <label>Max interval <span id="intervalLabel">5.0s</span></label>
+        <input type="range" id="maxInterval" min="0.5" max="5" step="0.5" value="5">
+      </div>
+      <div>
+        <label>Max volume <span id="volLabel">100%</span></label>
+        <input type="range" id="maxVolume" min="10" max="100" step="5" value="100">
+      </div>
+    </div>
+
+    <button class="btn btn-start" id="mainBtn">START</button>
+    <div class="status" id="status">Press start to begin</div>
+
+  </div>
+
+  <script>
+    let ctx = null;
+    let running = false;
+    let timeoutId = null;
+    let countdownId = null;
+    let nextIn = 0;
+
+    const btn       = document.getElementById('mainBtn');
+    const statusEl  = document.getElementById('status');
+    const statFreq  = document.getElementById('statFreq');
+    const statVol   = document.getElementById('statVol');
+    const statDur   = document.getElementById('statDur');
+    const statNext  = document.getElementById('statNext');
+    const intervalSlider = document.getElementById('maxInterval');
+    const volSlider      = document.getElementById('maxVolume');
+    const intervalLabel  = document.getElementById('intervalLabel');
+    const volLabel       = document.getElementById('volLabel');
+    const vizBars        = document.getElementById('vizBars');
+
+    // Build visualizer bars
+    const BAR_COUNT = 24;
+    const bars = [];
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const b = document.createElement('div');
+      b.className = 'viz-bar';
+      b.style.height = '3px';
+      vizBars.appendChild(b);
+      bars.push(b);
+    }
+
+    intervalSlider.addEventListener('input', () => {
+      intervalLabel.textContent = parseFloat(intervalSlider.value).toFixed(1) + 's';
+    });
+
+    volSlider.addEventListener('input', () => {
+      volLabel.textContent = volSlider.value + '%';
+    });
+
+    function rand(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function randInt(min, max) {
+      return Math.floor(rand(min, max + 1));
+    }
+
+    // Waveform types available
+    const waveforms = ['sine', 'square', 'sawtooth', 'triangle'];
+
+    function animateBeep(gain, durationMs) {
+      const heightPct = gain * 100;
+      bars.forEach(b => {
+        const h = rand(heightPct * 0.2, heightPct) + '%';
+        b.style.height = h;
+        b.classList.add('active');
+      });
+      setTimeout(() => {
+        bars.forEach(b => {
+          b.style.height = '3px';
+          b.classList.remove('active');
+        });
+      }, durationMs);
+    }
+
+    function beep() {
+      if (!running) return;
+
+      const maxVol   = parseInt(volSlider.value) / 100;
+      const maxIntvl = parseFloat(intervalSlider.value);
+
+      // Random parameters
+      const freq     = randInt(200, 1400);           // Hz
+      const gain     = rand(0.05, maxVol);            // 0–maxVol
+      const duration = rand(0.05, 0.55);              // seconds
+      const wave     = waveforms[randInt(0, waveforms.length - 1)];
+      const interval = rand(0.3, maxIntvl);           // seconds until next beep
+
+      // Update stats
+      statFreq.textContent = freq + ' Hz';
+      statVol.textContent  = Math.round(gain * 100) + '%';
+      statDur.textContent  = Math.round(duration * 1000) + ' ms';
+
+      // Play
+      const osc  = ctx.createOscillator();
+      const amp  = ctx.createGain();
+      osc.type      = wave;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+
+      // Envelope: quick attack, exponential release
+      amp.gain.setValueAtTime(0, ctx.currentTime);
+      amp.gain.linearRampToValueAtTime(gain, ctx.currentTime + 0.01);
+      amp.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+
+      osc.connect(amp);
+      amp.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + duration + 0.05);
+
+      animateBeep(gain, duration * 1000);
+
+      // Countdown display
+      nextIn = interval;
+      clearInterval(countdownId);
+      countdownId = setInterval(() => {
+        nextIn -= 0.1;
+        if (nextIn < 0) nextIn = 0;
+        statNext.textContent = nextIn.toFixed(1) + 's';
+      }, 100);
+
+      // Schedule next beep
+      timeoutId = setTimeout(beep, interval * 1000);
+    }
+
+    btn.addEventListener('click', async () => {
+      if (!running) {
+        // Need user gesture to create AudioContext on mobile
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        running = true;
+        btn.textContent = 'STOP';
+        btn.className = 'btn btn-stop';
+        statusEl.textContent = 'Running...';
+        statusEl.classList.add('active');
+        beep();
+      } else {
+        running = false;
+        clearTimeout(timeoutId);
+        clearInterval(countdownId);
+        btn.textContent = 'START';
+        btn.className = 'btn btn-start';
+        statusEl.textContent = 'Stopped';
+        statusEl.classList.remove('active');
+        statFreq.textContent = '—';
+        statVol.textContent  = '—';
+        statDur.textContent  = '—';
+        statNext.textContent = '—';
+        bars.forEach(b => { b.style.height = '3px'; b.classList.remove('active'); });
+        ctx.close();
+      }
+    });
+  </script>
+
+</body>
+</html>
